@@ -1,0 +1,60 @@
+---
+title: "Spring Boot Kafka with Confluent: an overview"
+description: "A hands-on demo app combining Spring Boot 3 and Confluent Platform to demonstrate Kafka producers, consumers, topic management, and lifecycle control."
+---
+
+This project is a runnable Spring Boot 3 application that demonstrates core Kafka patterns against a full Confluent Platform stack. It is designed for developers who want to see how Spring Kafka integrates with Confluent services — from producing messages over REST to inspecting consumer group membership at runtime.
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Produce messages via REST" icon="paper-plane">
+    A single POST endpoint accepts a topic, message key, and payload, then publishes asynchronously using `KafkaTemplate`.
+  </Card>
+  <Card title="Dual consumer listeners" icon="users">
+    Two `@KafkaListener` instances on the same topic and group show how Kafka distributes partitions across consumers.
+  </Card>
+  <Card title="Listener lifecycle control" icon="circle-play">
+    Start, stop, pause, and resume individual listeners by ID through REST endpoints without restarting the application.
+  </Card>
+  <Card title="Consumer group inspection" icon="magnifying-glass">
+    Query active listeners and group member metadata at runtime to understand partition assignment and consumer state.
+  </Card>
+  <Card title="Full Confluent stack via Docker" icon="docker">
+    A single `docker compose` command starts the broker, Schema Registry, Connect, Control Center, ksqlDB, REST Proxy, Flink, and Prometheus.
+  </Card>
+  <Card title="Programmatic topic creation" icon="circle-plus">
+    The `Config` class uses `TopicBuilder` to declare the `hello` and `books` topics with two partitions and log compaction on startup.
+  </Card>
+</CardGroup>
+
+## Architecture overview
+
+The application follows a straightforward request-to-consumer flow. An HTTP client sends a request to the Spring Boot REST layer, which delegates to the `Producer` service. The producer calls `KafkaTemplate.send()` to write the message to the target topic on the Confluent broker. Two `@KafkaListener` methods (`c1_myConsumer` and `c2_myConsumer`) subscribe to the `hello` topic under the same consumer group. Kafka assigns the two partitions across the two listeners. The REST API also exposes endpoints to start, stop, pause, or resume each listener individually, and to inspect the current state of consumer group membership.
+
+```mermaid
+flowchart LR
+    Client["HTTP client"] -->|POST /kafka/produce| Controller["SampleController"]
+    Controller --> Producer["Producer service"]
+    Producer -->|KafkaTemplate.send| Broker["Confluent broker\nlocalhost:9092"]
+    Broker -->|partition 0| C1["c1_myConsumer"]
+    Broker -->|partition 1| C2["c2_myConsumer"]
+    Controller -->|GET listeners / start / stop| Registry["KafkaListenerEndpointRegistry"]
+    Controller -->|GET groupId/members| AdminClient["Kafka AdminClient"]
+    AdminClient --> Broker
+```
+
+## Prerequisites
+
+Before running the application, make sure you have the following installed:
+
+- **Java 21+** — the project targets Java 21 and uses Spring Boot 3.5.5
+- **Docker and Docker Compose** — required to run the Confluent Platform stack locally
+- **Gradle** — the project ships with the Gradle wrapper (`./gradlew`), so a system install is optional
+- **curl or an HTTP client** — for sending requests to the REST endpoints; any HTTP client (curl, HTTPie, Postman) works
+
+## Next steps
+
+<Card title="Quickstart" icon="rocket" href="/quickstart">
+  Start the Confluent stack, build the app, and produce your first message in minutes.
+</Card>

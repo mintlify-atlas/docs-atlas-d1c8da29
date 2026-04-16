@@ -1,0 +1,57 @@
+---
+title: 'Producers and consumers in Spring Kafka'
+description: 'How the Spring Boot demo app sends messages with KafkaTemplate and receives them with two @KafkaListener methods in the same consumer group.'
+---
+
+Spring Kafka wraps the native Kafka client behind idiomatic Spring abstractions. This app has one producer class driven by a REST endpoint and two consumer listeners that each handle one partition of the `hello` topic. Both sides serialize and deserialize messages as plain strings, which keeps the configuration minimal and the behavior easy to follow.
+
+## Producer
+
+`Producer.java` is a `@Service` that holds a single `KafkaTemplate<String, String>`. The template handles connection management, serialization, and send acknowledgment. Calling `sendMessage` is non-blocking: it returns immediately and the callback runs when Kafka confirms the write or reports a failure.
+
+All messages are serialized as strings on both key and value channels, matching the `StringSerializer` configured in `application.yml`.
+
+```java
+@Service
+public class Producer {
+    @Autowired
+    private KafkaTemplate<String, String> kafkaTemplate;
+
+    public void sendMessage(String topic, String messageKey, Object message) {
+        CompletableFuture<SendResult<String, String>> future =
+            kafkaTemplate.send(topic, messageKey, message.toString());
+        future.whenComplete((result, ex) -> {
+            if (ex == null) {
+                logger.info("Message sent successfully to topic " + topic + ": " + message);
+            } else {
+                logger.error("Failed to send message to topic " + topic + ": " + ex.getMessage());
+            }
+        });
+    }
+}
+```
+
+The `POST /kafka/produce` REST endpoint calls `sendMessage`, passing the topic, key, and message body from the request. The caller gets an HTTP response as soon as the send is enqueued; the log confirmation arrives asynchronously once Kafka acknowledges the write.
+
+## Consumer
+
+`Consumer.java` declares two `@KafkaListener` methods, both subscribed to the `hello` topic and both in the `myConsumer` consumer group. Setting `autoStartup = "false"` means neither listener starts polling when the application boots — you start and stop them explicitly through the Kafka Listener Endpoint Registry or the app's management API.
+
+```java
+@KafkaListener(id = "c1", groupId = "myConsumer", topics = "hello", autoStartup = "false")
+public void c1_myConsumer(
+        String value,
+        @Header(KafkaHeaders.RECEIVED_TOPIC) String topic,
+        @Header(KafkaHeaders.RECEIVED_PARTITION) int partition,
+        @Header(KafkaHeaders.RECEIVED_KEY) String key) {
+    logger.info(String.format(
+        "c1 consumed event from topic %s, partition %d, key = %-10s, value = %s",
+        topic, partition, key, value));
+}
+```
+
+The second listener (`c2`) is declared identically except for its `id`. Each method receives the message value as a `String`, with the topic name, partition number, and record key injected as Spring Messaging headers via `@Header`. This gives you full visibility into how Kafka routes messages across partitions.
+
+<Note>
+Because both `c1` and `c2` belong to the same consumer group (`myConsumer`) and the `hello` topic has exactly two partitions, Kafka assigns one partition to each listener. Neither listener sees the other's messages, and together they cover the entire topic.
+</Note>

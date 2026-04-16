@@ -1,0 +1,67 @@
+---
+title: "POST /kafka/produce — send a Kafka message"
+description: "POST /kafka/produce — publish a message to any Kafka topic. Accepts a topic name, optional record key, and JSON payload. Returns plain-text confirmation."
+---
+
+Use this endpoint to publish a message to a Kafka topic. You provide the topic name, an optional record key for partition routing, and a message payload. The app serializes the payload to a string before handing it off to the Kafka producer.
+
+## Endpoint
+
+```
+POST /kafka/produce
+```
+
+## Request
+
+The request body must be JSON with `Content-Type: application/json`.
+
+<ParamField body="topic" type="string" required>
+  The name of the Kafka topic to send the message to (e.g. "hello" or "books").
+</ParamField>
+
+<ParamField body="messageKey" type="string">
+  Optional Kafka record key. Used for partition assignment — messages with the same key go to the same partition.
+</ParamField>
+
+<ParamField body="message" type="object">
+  The message payload. Can be any JSON value (object, string, number). The app converts it to a string using `toString()` before sending.
+</ParamField>
+
+## Response
+
+Returns HTTP 200 with a plain-text confirmation string.
+
+```
+Message sent to Kafka topic: {topic}
+```
+
+## Examples
+
+Send a message to the `hello` topic:
+
+```bash
+curl -X POST http://localhost:8080/kafka/produce \
+  -H "Content-Type: application/json" \
+  -d '{"topic":"hello","messageKey":"key-1","message":{"text":"Hello Kafka!"}}'
+```
+
+```
+Message sent to Kafka topic: hello
+```
+
+Send a message to the `books` topic with a structured payload:
+
+```bash
+# Send to books topic
+curl -X POST http://localhost:8080/kafka/produce \
+  -H "Content-Type: application/json" \
+  -d '{"topic":"books","messageKey":"book-1","message":{"title":"Kafka: The Definitive Guide","author":"Gwen Shapira"}}'
+```
+
+```
+Message sent to Kafka topic: books
+```
+
+<Note>
+  The `message` field is serialized as a string using `toString()`. Complex objects become their JSON string representation before being written to the Kafka record value.
+</Note>

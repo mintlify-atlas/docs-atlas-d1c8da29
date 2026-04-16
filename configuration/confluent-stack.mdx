@@ -1,0 +1,54 @@
+---
+title: "Confluent Platform stack setup with Docker"
+description: "Start the Confluent Platform Docker Compose stack and explore available services: broker, Control Center, Schema Registry, ksqlDB, Flink, and Prometheus."
+---
+
+This page covers the Confluent Platform services bundled in the `cp-all-in-one` Docker Compose setup. These services provide the Kafka broker and supporting tools that the Spring Boot app connects to during local development.
+
+## Starting the stack
+
+From the project root, start all services in detached mode:
+
+```bash
+docker compose -f ./cp-all-in-one/docker-compose.yml up -d
+```
+
+To stop and remove the containers:
+
+```bash
+docker compose -f ./cp-all-in-one/docker-compose.yml down
+```
+
+## Services and ports
+
+Once the stack is running, the following services are available on your local machine:
+
+| Service | URL / Address | Description |
+|---------|--------------|-------------|
+| Kafka broker | `localhost:9092` | Kafka broker for producer and consumer connections |
+| Control Center | http://localhost:9021 | Confluent Control Center UI |
+| Schema Registry | http://localhost:8081 | Confluent Schema Registry |
+| Kafka Connect | http://localhost:8083 | Kafka Connect REST API |
+| ksqlDB | http://localhost:8088 | ksqlDB server REST API |
+| REST Proxy | http://localhost:8082 | Kafka REST Proxy |
+| Flink Job Manager | http://localhost:9081 | Apache Flink Job Manager UI |
+| Prometheus | http://localhost:9090 | Prometheus metrics |
+
+## Broker networking
+
+The broker exposes two listeners configured for different network contexts:
+
+- **Internal — `PLAINTEXT://broker:29092`** — Used by other containers in the Docker Compose network (for example, Schema Registry and Kafka Connect) to reach the broker by its service name.
+- **External — `PLAINTEXT_HOST://localhost:9092`** — Used by processes running on the host machine, including the Spring Boot app. The `bootstrap-servers: localhost:9092` setting in `application.yml` targets this listener.
+
+## KRaft mode
+
+The broker runs in KRaft mode, combining the controller and broker roles in a single process. There is no ZooKeeper service in this stack. KRaft became the default in Confluent Platform 8.x and removes the operational overhead of maintaining a separate ZooKeeper ensemble.
+
+## Accessing Control Center
+
+Control Center at http://localhost:9021 provides a browser-based UI for inspecting the cluster. From there you can browse topic contents, monitor consumer group lag, view connector status, and run ksqlDB queries without using the CLI.
+
+<Note>
+The `CLUSTER_ID` value in `docker-compose.yml` is fixed. Do not change it after the broker volume has been initialized. If you need to reset the cluster, remove the broker volume first with `docker compose down -v` before changing the cluster ID.
+</Note>

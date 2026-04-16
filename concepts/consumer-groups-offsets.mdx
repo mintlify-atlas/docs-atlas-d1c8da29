@@ -1,0 +1,56 @@
+---
+title: 'Consumer groups, offsets, and lag in Kafka'
+description: 'How Kafka tracks which messages a consumer group has processed, how to inspect current lag, and how to reset offsets to reprocess messages.'
+---
+
+Kafka gives every consumer group its own independent record of progress through each partition. This lets multiple groups read the same topic at different positions without interfering with each other, and it lets you rewind a group to replay messages when needed. This app's two listeners share a single group (`myConsumer`), so their combined progress is tracked as one unit.
+
+## Consumer groups
+
+A consumer group is a named set of consumers that cooperate to read a topic. Kafka ensures each partition is assigned to exactly one member of the group at any time, distributing the workload automatically. When a consumer joins or leaves, Kafka triggers a rebalance to reassign partitions.
+
+This app's listeners both declare `groupId = "myConsumer"`. Because `hello` has two partitions and there are two listeners, each listener is assigned one partition after the group starts. A message published to partition 0 will be delivered only to whichever listener holds that partition — not to both.
+
+## Offset concepts
+
+Kafka tracks three values per consumer group per partition:
+
+| Term               | Meaning                                                                 |
+| ------------------ | ----------------------------------------------------------------------- |
+| `LOG-END-OFFSET`   | The offset where the next produced message will be written.             |
+| `CURRENT-OFFSET`   | The last offset committed by the consumer group for this partition.     |
+| `LAG`              | `LOG-END-OFFSET` minus `CURRENT-OFFSET` — the count of unread messages. |
+
+A lag of zero means the consumer group has processed everything up to the current end of the log. Rising lag indicates that messages are being produced faster than they are consumed, or that consumers are stopped.
+
+## Inspecting offsets
+
+Run the following command inside the broker container to see the current offsets and lag for the `myConsumer` group:
+
+```bash
+/usr/bin/kafka-consumer-groups --bootstrap-server localhost:9092 \
+    --describe --group myConsumer
+```
+
+The output lists each topic-partition combination with its `LOG-END-OFFSET`, `CURRENT-OFFSET`, and `LAG`. The broker container runs the `confluentinc/cp-server` image, which ships this CLI tool at `/usr/bin/kafka-consumer-groups`.
+
+## Resetting offsets
+
+Resetting offsets lets you reprocess messages from an earlier point in the log. The most common case is rewinding to the beginning of a topic after fixing a bug in the consumer logic.
+
+```bash
+/usr/bin/kafka-consumer-groups --bootstrap-server localhost:9092 \
+    --group myConsumer \
+    --topic hello \
+    --reset-offsets --to-earliest --execute
+```
+
+This moves `CURRENT-OFFSET` back to the earliest available offset on every partition of `hello`. The next time `myConsumer` starts, it will read all retained messages from the beginning.
+
+<Warning>
+All consumers in the group must be stopped before you reset offsets. If any listener is still polling, the reset command will be rejected. Stop the listeners via the management API (or leave `autoStartup = "false"` and never start them) before running the reset.
+</Warning>
+
+## auto-offset-reset
+
+The `application.yml` sets `auto-offset-reset: earliest`. This controls what happens when a consumer group reads a partition for the first time and has no committed offset yet. With `earliest`, the consumer starts from the oldest available message. The alternative, `latest`, would skip all existing messages and only process new ones. Using `earliest` is the safer default for a demo — it means you will never silently miss messages that arrived before the listeners were started.

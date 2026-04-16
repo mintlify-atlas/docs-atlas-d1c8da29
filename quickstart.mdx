@@ -1,80 +1,111 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Get started with Spring Boot Kafka"
+description: "Clone the repo, spin up the Confluent Platform stack with Docker, build the app, and produce and consume your first Kafka message end to end."
 ---
 
-## Get started in three steps
+This guide takes you from an empty directory to a running application with a live Kafka message flowing through it. The full flow — cloning the repo, starting the Confluent stack, building the Spring Boot app, and exercising the REST API — takes about ten minutes on a machine with Docker already running.
 
-Get your documentation site running locally and make your first customization.
+<Note>
+  The app listens on port **8080** by default. Make sure nothing else is bound to that port before starting.
+</Note>
 
-### Step 1: Set up your local environment
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/TrungTVo/springboot-kafka-confluent.git
+    cd springboot-kafka-confluent
+    ```
+  </Step>
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+  <Step title="Start the Confluent Platform stack">
+    The `cp-all-in-one` directory contains a Docker Compose file that starts the full Confluent Platform. Run it in detached mode so it continues in the background while you build the app.
 
-### Step 2: Deploy your changes
+    ```bash
+    docker compose -f ./cp-all-in-one/docker-compose.yml up -d
+    ```
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    This command starts the following services:
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    | Service | Port | Purpose |
+    |---|---|---|
+    | Kafka broker (KRaft) | 9092 | Message broker |
+    | Confluent Control Center | 9021 | Web UI for monitoring |
+    | Schema Registry | 8081 | Avro/Protobuf schema management |
+    | Kafka Connect | 8083 | Source and sink connectors |
+    | ksqlDB Server | 8088 | Streaming SQL |
+    | REST Proxy | 8082 | HTTP interface to Kafka |
+    | Flink Job Manager | 9081 | Stream processing |
+    | Prometheus | 9090 | Metrics collection |
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    Wait until the broker is healthy before proceeding. You can check status with `docker compose -f ./cp-all-in-one/docker-compose.yml ps`.
+  </Step>
 
-### Step 3: Go live
+  <Step title="Build the application">
+    ```bash
+    ./gradlew clean build
+    ```
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    Gradle downloads dependencies, compiles the project, and produces a fat JAR in `build/libs/`.
+  </Step>
+
+  <Step title="Run the application">
+    ```bash
+    java -jar build/libs/demo-0.0.1-SNAPSHOT.jar
+    ```
+
+    On startup the application connects to `localhost:9092` and uses `TopicBuilder` to create two topics if they do not already exist:
+
+    - `hello` — 2 partitions, log compaction enabled
+    - `books` — 2 partitions, log compaction enabled
+
+    The cluster ID is logged to the console once the admin client connects successfully.
+  </Step>
+
+  <Step title="Produce a message">
+    Send a POST request to publish a message to the `hello` topic.
+
+    ```bash
+    curl -X POST http://localhost:8080/kafka/produce \
+      -H "Content-Type: application/json" \
+      -d '{"topic":"hello","messageKey":"key-1","message":{"text":"Hello Kafka!"}}'
+    ```
+
+    The `Producer` service calls `KafkaTemplate.send(topic, key, message)` asynchronously. The message is written to one of the two partitions on the `hello` topic based on the key.
+  </Step>
+
+  <Step title="Start consumer c1">
+    Both consumer listeners are configured with `autoStartup=false`, so they do not begin polling until you explicitly start them.
+
+    ```bash
+    curl http://localhost:8080/kafka/consumer/c1/start
+    ```
+
+    <Note>
+      Consumers `c1` and `c2` both belong to the `myConsumer` group and subscribe to the `hello` topic. With `autoStartup=false`, you must start each listener through the REST API before it will receive messages.
+    </Note>
+  </Step>
+
+  <Step title="Verify active listeners">
+    Confirm that `c1` is running by listing all registered listeners.
+
+    ```bash
+    curl http://localhost:8080/kafka/consumer/listeners
+    ```
+
+    The response lists all listener container IDs and their current state. A running listener shows `"running": true` in the JSON response.
+  </Step>
+</Steps>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
-<CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+<CardGroup cols={3}>
+  <Card title="Kafka concepts" icon="book" href="/concepts/kafka-overview">
+    Understand topics, partitions, consumer groups, and offsets before going deeper.
+  </Card>
+  <Card title="Produce endpoint reference" icon="paper-plane" href="/api/produce">
+    Full parameter reference and response schema for the POST /kafka/produce endpoint.
+  </Card>
+  <Card title="Configuration reference" icon="sliders" href="/configuration/application-config">
+    All application.yml settings for the Kafka producer, consumer, and broker connection.
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

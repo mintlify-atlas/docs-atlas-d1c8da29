@@ -1,0 +1,76 @@
+{
+  "projectType": "api-service",
+  "projectName": "Spring Boot Kafka with Confluent",
+  "projectDescription": "A Spring Boot application that demonstrates Kafka producer/consumer patterns using Confluent Platform, exposing REST endpoints to produce messages, inspect consumer groups, and control listener lifecycles.",
+  "theme": "luma",
+  "primaryColor": "#CC0000",
+  "lightColor": null,
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/kafka-overview",
+              "concepts/producers-consumers",
+              "concepts/consumer-groups-offsets"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/application-config",
+              "configuration/confluent-stack"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Producer",
+            "pages": [
+              "api/produce"
+            ]
+          },
+          {
+            "group": "Consumer",
+            "pages": [
+              "api/consumer-listeners",
+              "api/consumer-group-members",
+              "api/listener-control"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Kafka producer that sends arbitrary JSON messages to any topic via REST",
+    "Dual @KafkaListener consumers (c1, c2) demonstrating partition assignment across the same consumer group",
+    "Listener lifecycle management: start, stop, pause, and resume consumers via HTTP endpoints",
+    "Consumer group inspection: list members, assigned partitions, and running state",
+    "Confluent Platform Docker Compose stack with broker (KRaft mode), Schema Registry, Control Center, ksqlDB, Flink, and Prometheus",
+    "Programmatic Kafka topic creation with compaction and multi-partition configuration"
+  ],
+  "publicApiSurface": [
+    "POST /kafka/produce",
+    "GET /kafka/consumer/listeners",
+    "GET /kafka/consumer/{groupId}/members",
+    "GET /kafka/consumer/{consumerListenerId}/start",
+    "GET /kafka/consumer/{consumerListenerId}/stop",
+    "GET /kafka/consumer/{consumerListenerId}/pause",
+    "GET /kafka/consumer/{consumerListenerId}/resume"
+  ]
+}

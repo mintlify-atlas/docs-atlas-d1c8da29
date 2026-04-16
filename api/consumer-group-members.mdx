@@ -1,0 +1,75 @@
+---
+title: "GET /kafka/consumer/{groupId}/members"
+description: "Inspect live consumer group membership using the Kafka AdminClient — returns each active member, its client ID, and its assigned partitions."
+---
+
+This endpoint uses the Kafka AdminClient to query the broker for live consumer group membership. It returns one entry per active consumer member in the group, including the internal member ID assigned by the broker and the topic partitions currently owned by that member. If no listeners in the group are running, the broker reports no active members and the response is an empty array.
+
+## Endpoint
+
+```
+GET /kafka/consumer/{groupId}/members
+```
+
+## Path parameters
+
+<ParamField path="groupId" type="string" required>
+  The consumer group ID to inspect. Use `"myConsumer"` for the app's built-in consumers.
+</ParamField>
+
+## Response
+
+Returns HTTP 200 with a JSON array. Each element represents one active consumer member.
+
+<ResponseField name="clientId" type="string">
+  The Kafka client identifier assigned to this consumer.
+</ResponseField>
+
+<ResponseField name="groupId" type="string">
+  The consumer group ID (matches the path parameter).
+</ResponseField>
+
+<ResponseField name="consumerMemberId" type="string">
+  The internal Kafka member ID assigned by the broker.
+</ResponseField>
+
+<ResponseField name="assignedPartitions" type="array">
+  List of topic-partition pairs assigned to this consumer member.
+  <Expandable title="PartitionInfoDTO fields">
+    <ResponseField name="topic" type="string">The topic name.</ResponseField>
+    <ResponseField name="partition" type="number">The partition number.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Example
+
+```bash
+curl http://localhost:8080/kafka/consumer/myConsumer/members
+```
+
+Response when both `c1` and `c2` are running and the broker has completed partition assignment:
+
+```json
+[
+  {
+    "clientId": "consumer-myConsumer-1",
+    "groupId": "myConsumer",
+    "consumerMemberId": "consumer-myConsumer-1-abc123",
+    "assignedPartitions": [
+      {"topic": "hello", "partition": 0}
+    ]
+  },
+  {
+    "clientId": "consumer-myConsumer-2",
+    "groupId": "myConsumer",
+    "consumerMemberId": "consumer-myConsumer-2-def456",
+    "assignedPartitions": [
+      {"topic": "hello", "partition": 1}
+    ]
+  }
+]
+```
+
+<Note>
+  This endpoint returns an empty array if the consumer group has no active members (all listeners stopped). Start at least one listener before calling this endpoint to see results.
+</Note>

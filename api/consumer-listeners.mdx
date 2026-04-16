@@ -1,0 +1,84 @@
+---
+title: "GET /kafka/consumer/listeners — list all listeners"
+description: "GET /kafka/consumer/listeners — retrieve all registered Kafka consumer listeners with their group membership, running state, and topic-partition assignments."
+---
+
+This endpoint returns the full list of Kafka listener containers registered in the application. For each listener you can see whether it is currently running and which topic partitions have been assigned to it. Use this to inspect listener state before calling the start, stop, pause, or resume endpoints.
+
+## Endpoint
+
+```
+GET /kafka/consumer/listeners
+```
+
+## Response
+
+Returns HTTP 200 with a JSON array of listener objects.
+
+<ResponseField name="listenerId" type="string">
+  The registered listener ID (e.g. "c1" or "c2").
+</ResponseField>
+
+<ResponseField name="groupId" type="string">
+  The consumer group this listener belongs to (e.g. "myConsumer").
+</ResponseField>
+
+<ResponseField name="running" type="boolean">
+  Whether the listener is currently active and consuming messages.
+</ResponseField>
+
+<ResponseField name="topicPartitions" type="object">
+  Map of clientId → list of assigned partitions. Only populated when the listener is running.
+  <Expandable title="topicPartitions value">
+    <ResponseField name="topic" type="string">The Kafka topic name.</ResponseField>
+    <ResponseField name="partition" type="number">The partition number (0-indexed).</ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Examples
+
+```bash
+curl http://localhost:8080/kafka/consumer/listeners
+```
+
+Response when both listeners are stopped:
+
+```json
+[
+  {
+    "listenerId": "c1",
+    "groupId": "myConsumer",
+    "running": false,
+    "topicPartitions": {}
+  },
+  {
+    "listenerId": "c2",
+    "groupId": "myConsumer",
+    "running": false,
+    "topicPartitions": {}
+  }
+]
+```
+
+Response when `c1` is running and has been assigned a partition:
+
+```json
+[
+  {
+    "listenerId": "c1",
+    "groupId": "myConsumer",
+    "running": true,
+    "topicPartitions": {
+      "consumer-c1-0": [
+        {"topic": "hello", "partition": 0}
+      ]
+    }
+  },
+  {
+    "listenerId": "c2",
+    "groupId": "myConsumer",
+    "running": false,
+    "topicPartitions": {}
+  }
+]
+```

@@ -1,0 +1,64 @@
+---
+title: "Control Kafka listener lifecycle via REST"
+description: "Start, stop, pause, and resume named Kafka listener containers in-process without modifying broker state or consumer group configuration."
+---
+
+These four endpoints control the Spring Kafka listener containers running inside the application. They operate on in-process listener state only — they do not modify broker configuration, consumer group offsets, or topic assignments directly. The pre-registered listener IDs are `c1` and `c2`, both belonging to the `myConsumer` group and subscribed to the `hello` topic.
+
+## Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/kafka/consumer/{id}/start` | Start a stopped listener |
+| GET | `/kafka/consumer/{id}/stop` | Stop a running listener |
+| GET | `/kafka/consumer/{id}/pause` | Pause consumption without disconnecting |
+| GET | `/kafka/consumer/{id}/resume` | Resume a paused listener |
+
+## Path parameter
+
+<ParamField path="consumerListenerId" type="string" required>
+  The listener ID to control. Pre-registered IDs are `"c1"` and `"c2"`.
+</ParamField>
+
+## Response
+
+All four endpoints return HTTP 200 with no response body.
+
+## Difference between stop and pause
+
+- **stop**: The listener disconnects from Kafka. Offsets are committed before disconnecting. When you call start again, the broker assigns partitions fresh and the listener resumes from the last committed offset.
+- **pause**: The listener stays connected and keeps its partition assignment, but stops polling for new messages. Calling resume continues consumption from exactly where it left off without any rebalance.
+
+## Examples
+
+<CodeGroup>
+
+```bash start
+# Start listener c1
+curl http://localhost:8080/kafka/consumer/c1/start
+```
+
+```bash stop
+# Stop listener c2
+curl http://localhost:8080/kafka/consumer/c2/stop
+```
+
+```bash pause
+# Pause listener c1
+curl http://localhost:8080/kafka/consumer/c1/pause
+```
+
+```bash resume
+# Resume listener c1
+curl http://localhost:8080/kafka/consumer/c1/resume
+```
+
+</CodeGroup>
+
+<Tip>
+  Start both `c1` and `c2` together to observe partition assignment in action — with two consumers in the same group and two partitions on `hello`, each listener gets one partition. Call `GET /kafka/consumer/listeners` after starting them to confirm.
+</Tip>
+
+<Note>
+  Listener IDs (`c1`, `c2`) are defined in the `@KafkaListener` annotations in `Consumer.java`. The `id` attribute of each annotation maps directly to the URL path segment used in these endpoints.
+</Note>

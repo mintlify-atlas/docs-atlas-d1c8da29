@@ -1,0 +1,63 @@
+---
+title: "Configuring the Spring Boot application"
+description: "Reference for application.yml: Kafka bootstrap servers, producer serializers, consumer deserializers, and how the hello and books topics are created at startup."
+---
+
+This page covers how the Spring Boot demo app connects to Kafka, how producers and consumers are configured in `application.yml`, and how the `books` and `hello` topics are created automatically at startup.
+
+## application.yml overview
+
+The `src/main/resources/application.yml` file contains all Kafka connection and serialization settings.
+
+```yaml
+spring:
+  application:
+    name: demo
+
+  kafka:
+    bootstrap-servers: localhost:9092
+
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+    consumer:
+      # group-id: group_id
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+```
+
+**bootstrap-servers: localhost:9092** — Points to the Kafka broker exposed by the Docker Compose stack on the host machine. Change this if your broker runs on a different host or port.
+
+**Producer serializers** — Both `key-serializer` and `value-serializer` use `StringSerializer`. The app sends plain string messages, so no schema or binary encoding is needed.
+
+**auto-offset-reset: earliest** — When a consumer group has no committed offset (for example, the first time it runs), it starts reading from the earliest available message in the partition rather than skipping to the end.
+
+**Consumer deserializers** — `StringDeserializer` is used for both key and value, matching the producer serializers.
+
+**group-id is commented out** — A top-level `group.id` is not set. Each `@KafkaListener` method in the app declares its own `groupId` attribute inline, which keeps listener groups isolated from one another.
+
+## Topic configuration
+
+Topics are created programmatically through `Config.java` when the application starts. Spring Kafka's `KafkaAdmin` bean detects `NewTopic` beans and creates any topics that do not yet exist on the broker.
+
+| Topic | Partitions | Replicas | Cleanup policy |
+|-------|-----------|---------|----------------|
+| hello | 2 | 1 | compact |
+| books | 2 | 1 | compact |
+
+Both topics use **log compaction**. A compacted topic retains only the most recent message for each unique message key, which is useful when consumers care about the current state of a key rather than its full history.
+
+## Changing the port
+
+The app uses the Spring Boot default HTTP port of `8080`. To use a different port, add the following to `application.yml`:
+
+```yaml
+server:
+  port: 8081
+```
+
+<Tip>
+With 2 partitions per topic, two consumers assigned to the same group ID can each be assigned one partition, allowing them to process messages in parallel.
+</Tip>

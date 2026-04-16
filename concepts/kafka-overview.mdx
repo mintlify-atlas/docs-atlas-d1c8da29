@@ -1,0 +1,29 @@
+---
+title: 'Kafka concepts used in this application'
+description: 'Kafka topics, partitions, and brokers as used in this Spring Boot demo — including the two-partition hello topic and the single-node KRaft-mode broker.'
+---
+
+Kafka is a distributed event streaming platform that lets services publish and subscribe to streams of records. This application uses Kafka to pass string messages between a REST-triggered producer and a pair of listeners, giving you a concrete environment to observe topics, partitions, consumer groups, and offset management in action.
+
+## Topics
+
+A topic is a named, ordered log of records. Producers write to a topic; consumers read from it. This application creates two topics at startup using `KafkaAdmin` and `TopicBuilder`:
+
+| Topic   | Partitions | Cleanup policy |
+| ------- | ---------- | -------------- |
+| `hello` | 2          | compact        |
+| `books` | 2          | compact        |
+
+The compaction policy means Kafka retains only the latest record for each key, which keeps the log from growing indefinitely while still preserving the most recent state per key.
+
+## Partitions
+
+Partitions are the unit of parallelism in Kafka. Each partition is an independent ordered log, and Kafka distributes partitions across brokers and consumers. Because the `hello` topic has two partitions, two consumers can read from it simultaneously — one per partition — without any coordination overhead. This app's two listeners (`c1` and `c2`) are both in the same consumer group, so Kafka assigns one partition to each, demonstrating how partition count governs read-side concurrency.
+
+## Brokers
+
+A broker is a Kafka server that stores partition replicas and serves producer and consumer requests. This application connects to a single-node broker at `localhost:9092`. The broker is configured with an internal listener on `broker:29092` (used for inter-container traffic) and an external listener on `localhost:9092` (used by the Spring Boot app and CLI tools).
+
+<Note>
+This broker runs in KRaft mode, which replaces ZooKeeper with a built-in Raft-based consensus layer. KRaft has been the default since Kafka 2.8 and became the only supported mode in Kafka 3.7. No ZooKeeper process is needed.
+</Note>
